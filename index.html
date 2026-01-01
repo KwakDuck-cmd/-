@@ -1,0 +1,427 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>NEON LAMA: HORROR OVERDRIVE</title>
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard/dist/web/static/pretendard.css">
+    <style>
+        :root { --p-color: #00f2ff; --e-color: #ff0055; --bg: #05050a; --coin: #ffd700; --glass: rgba(255, 255, 255, 0.1); --curr-neon: #00f2ff; }
+        * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; user-select: none; touch-action: none; }
+        body { margin: 0; background: var(--bg); color: #fff; font-family: 'Pretendard', sans-serif; overflow: hidden; height: 100vh; display: flex; flex-direction: column; }
+        .screen { position: fixed; inset: 0; display: none; flex-direction: column; align-items: center; justify-content: center; z-index: 1000; padding: 20px; background: var(--bg); }
+        .active { display: flex; }
+        .glass-panel { background: rgba(20, 20, 30, 0.95); border: 1px solid rgba(255, 255, 255, 0.1); border-radius: 28px; padding: 25px; width: 100%; max-width: 340px; text-align: center; overflow-y: auto; max-height: 90vh; }
+        .neon-text { color: var(--p-color); text-shadow: 0 0 10px rgba(0, 242, 255, 0.7), 0 0 20px rgba(0, 242, 255, 0.3); font-weight: 800; }
+        .btn { width: 100%; padding: 14px; margin: 8px 0; border: none; border-radius: 14px; font-weight: 800; cursor: pointer; font-size: 0.9rem; transition: 0.2s; position: relative; }
+        .btn:active { transform: scale(0.95); filter: brightness(1.2); }
+        .btn-main { background: var(--p-color); color: #000; box-shadow: 0 4px 0 #008899; }
+        .btn-sub { background: var(--glass); color: #fff; border: 1px solid rgba(255,255,255,0.1); }
+        .btn-sp { background: linear-gradient(45deg, #ff00ff, #00f2ff); color: #fff; }
+        .btn-atk { background: var(--e-color); color: #fff; box-shadow: 0 4px 0 #990033; font-size: 1.1rem; display: none; margin-bottom: 10px; }
+        input { width: 100%; padding: 15px; margin: 8px 0; border-radius: 12px; border: 1px solid var(--p-color); background: #000; color: var(--p-color); text-align: center; }
+        .level-badge { background: var(--p-color); color: #000; padding: 5px 15px; border-radius: 20px; font-weight: 900; font-size: 1.1rem; margin: 5px 0; display: inline-block; }
+        .rank-text { color: var(--p-color); font-size: 0.8rem; font-weight: bold; margin-bottom: 10px; display: block; }
+        #gameUI { display: none; width: 100%; height: 100%; flex-direction: column; align-items: center; position: relative; background: #000; }
+        .game-header { width: 100%; padding: 10px; display: flex; justify-content: space-between; align-items: center; z-index: 10; background: rgba(0,0,0,0.8); }
+        .status-bar { position: absolute; top: 60px; display: flex; gap: 10px; z-index: 20; }
+        .boost-tag { padding: 4px 10px; border-radius: 10px; font-size: 0.8rem; font-weight: bold; background: rgba(255,255,255,0.2); display: none; border: 1px solid rgba(255,255,255,0.3); }
+        .canvas-container { flex: 1; display: flex; align-items: center; justify-content: center; width: 100%; position: relative; overflow: hidden; }
+        #msgLayer { position: absolute; top: 40%; color: var(--e-color); font-size: 1.8rem; font-weight: 900; display: none; z-index: 5000; text-align: center; width: 100%; pointer-events: none; text-shadow: 0 0 20px #ff0055; }
+        .ctrl-container { height: 280px; display: flex; flex-direction: column; align-items: center; justify-content: center; width: 100%; padding-bottom: 20px; }
+        .d-pad { display: grid; grid-template-columns: repeat(3, 75px); grid-template-rows: repeat(3, 75px); gap: 12px; }
+        .pad-btn { background: rgba(255,255,255,0.05); border: 2px solid rgba(0,242,255,0.3); border-radius: 20px; display: flex; align-items: center; justify-content: center; font-size: 2rem; color: var(--p-color); }
+        .pad-btn:active { background: rgba(0,242,255,0.3); transform: scale(0.9); }
+        .stage-grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 5px; margin: 10px 0; }
+        .stage-btn { aspect-ratio: 1; display: flex; align-items: center; justify-content: center; border-radius: 8px; font-weight: bold; background: #333; font-size: 0.8rem; }
+        .stage-active { border: 2px solid var(--p-color); color: var(--p-color); background: rgba(0,242,255,0.1); }
+        .blink { animation: blink-anim 1.5s infinite; }
+        @keyframes blink-anim { 0%, 100% { opacity: 1; } 50% { opacity: 0.3; } }
+    </style>
+</head>
+<body>
+
+<div id="scrStart" class="screen active">
+    <div style="font-size: 5.5rem; margin-bottom: 10px; filter: drop-shadow(0 0 15px var(--p-color));">🦙</div>
+    <h1 class="neon-text" style="letter-spacing: 8px;">NEON LAMA</h1>
+    <button class="btn btn-main" style="width:280px; height: 70px; font-size: 1.4rem;" onclick="showScreen('scrAuth')">START</button>
+</div>
+
+<div id="scrAuth" class="screen">
+    <div class="glass-panel">
+        <h2 class="neon-text">AGENT ACCESS</h2>
+        <input type="text" id="uId" placeholder="ID">
+        <input type="password" id="uPw" placeholder="PASSWORD">
+        <button class="btn btn-main" onclick="auth('login')">LOGIN</button>
+        <button class="btn btn-sub" onclick="auth('signup')">SIGN UP</button>
+    </div>
+</div>
+
+<div id="scrLobby" class="screen"><div class="glass-panel">
+    <h3 id="welcomeId" class="neon-text">AGENT</h3>
+    <div id="userTotalLv" class="level-badge">LV.1</div>
+    <div id="rankTitle" class="rank-text">RANK: BRONZE LAMA</div>
+    <div style="color:var(--coin); margin-bottom: 10px;">💰 <span id="lobbyCoin">0</span></div>
+    <div id="normalStages" class="stage-grid"></div>
+    <button class="btn btn-main" onclick="startSelectedGame('NORMAL')">MISSION START</button>
+    <button class="btn btn-sp" onclick="showScreen('scrSpecial')">SPECIAL MODES</button>
+    <div style="display:flex; gap:10px;">
+        <button class="btn btn-sub" onclick="openShop()">🛒 SHOP</button>
+        <button class="btn btn-sub" onclick="openRanking()">🏆 RANK</button>
+    </div>
+</div></div>
+
+<div id="scrSpecial" class="screen"><div class="glass-panel">
+    <h2 id="specTitle" class="neon-text">CRYSTAL MODE</h2>
+    <div id="specStages" class="stage-grid"></div>
+    <div style="display:grid; grid-template-columns: 1fr 1fr; gap:5px;">
+        <button class="btn btn-sub" onclick="setSpecMode('CRYSTAL')">CRYSTAL</button>
+        <button class="btn btn-sub" onclick="setSpecMode('SPEED')">SPEED</button>
+        <button class="btn btn-sub" onclick="setSpecMode('FLAT')">FLAT</button>
+        <button class="btn btn-sub" onclick="setSpecMode('CORRIDOR')">CORRIDOR</button>
+        <button class="btn btn-sub" onclick="setSpecMode('HORROR')">HORROR</button>
+    </div>
+    <button class="btn btn-main" style="margin-top:10px;" onclick="startSelectedGame(curSpecMode)">START SPECIAL</button>
+    <button class="btn btn-sub" onclick="showScreen('scrLobby')">BACK</button>
+</div></div>
+
+<div id="scrShop" class="screen"><div class="glass-panel">
+    <h2 class="neon-text">UPGRADE SHOP</h2>
+    <div style="color:var(--coin); margin-bottom:15px;">💰 <span id="shopCoin">0</span></div>
+    <div id="shopList"></div>
+    <button class="btn btn-sub" onclick="showScreen('scrLobby')">BACK</button>
+</div></div>
+
+<div id="scrRank" class="screen"><div class="glass-panel"><h2 style="color:var(--coin);">TOP AGENTS</h2><div id="rankList"></div><button class="btn btn-sub" onclick="showScreen('scrLobby')">CLOSE</button></div></div>
+
+<div id="gameUI">
+    <div class="game-header">
+        <div>❤️ <span id="gameHp">0</span> | ⚡ <span id="gameEnergy">100</span>%</div>
+        <div id="gameTag" style="font-weight:bold; color:var(--curr-neon);">NORMAL 1</div>
+        <button class="btn-sub" style="padding:2px 10px; width:auto;" onclick="quitGame()">EXIT</button>
+    </div>
+    <div class="status-bar">
+        <div id="tagFreeze" class="boost-tag" style="background:#00f2ff; color:#000;">STUN 🔫</div>
+        <div id="tagHidden" class="boost-tag" style="background:#ffffff; color:#000;">HIDDEN ☁️</div>
+    </div>
+    <div class="canvas-container">
+        <canvas id="gameCanvas"></canvas>
+        <div id="msgLayer"></div>
+    </div>
+    <div class="ctrl-container">
+        <button id="atkBtn" class="btn btn-atk" onclick="playerAttack()">NEON BEAM 🔫</button>
+        <div class="d-pad">
+            <div class="pad-btn" style="grid-column:2;" onpointerdown="startInput(0,-1)" onpointerup="stopInput()">▲</div>
+            <div class="pad-btn" style="grid-column:1; grid-row:2;" onpointerdown="startInput(-1,0)" onpointerup="stopInput()">◀</div>
+            <div class="pad-btn" style="grid-column:3; grid-row:2;" onpointerdown="startInput(1,0)" onpointerup="stopInput()">▶</div>
+            <div class="pad-btn" style="grid-column:2; grid-row:3;" onpointerdown="startInput(0,1)" onpointerup="stopInput()">▼</div>
+        </div>
+    </div>
+</div>
+
+<script>
+const DB_KEY = "NEON_LAMA_V105_UP";
+let user = null, userData = null;
+let curSpecMode = 'CRYSTAL', selNormalStage = 1, selSpecStage = 1, inputInterval = null;
+let currentDir = {dx:0, dy:0};
+const NEON_PALETTE = ["#00f2ff", "#00ff88", "#ff00ff", "#ffff00", "#ff4400", "#7700ff", "#ff0055"];
+const RANKS = [{lv:0, t:"BRONZE LAMA"}, {lv:5, t:"SILVER AGENT"}, {lv:15, t:"GOLDEN RUNNER"}, {lv:25, t:"PLATINUM DASH"}, {lv:35, t:"DIAMOND NEON"}, {lv:50, t:"GRAND MASTER"}];
+
+let game = { 
+    active: false, isPausing: false, ts: 0, maze: [], mode: 'NORMAL', 
+    player: {}, enemies: [], color: "#00f2ff", freezeTimer: 0,
+    energy: 100, isHidden: false, boss: null, beam: null, viewSize: 10 
+};
+const canvas = document.getElementById('gameCanvas');
+const ctx = canvas.getContext('2d');
+
+function auth(m) {
+    const id = document.getElementById('uId').value.trim();
+    const pw = document.getElementById('uPw').value.trim();
+    if(!id) return;
+    let db = JSON.parse(localStorage.getItem(DB_KEY) || "{}");
+    if(m==='signup') {
+        if(db[id]) return alert("ID exists!");
+        db[id] = { pw, coins: 0, up: {spd:0, hp:0, coin:0}, progress: { NORMAL:1, CRYSTAL:1, SPEED:1, FLAT:1, CORRIDOR:1, HORROR:1 } };
+        localStorage.setItem(DB_KEY, JSON.stringify(db)); alert("Account Created!");
+    } else {
+        if(!db[id] || db[id].pw !== pw) return alert("Fail!");
+        user = id; userData = db[id]; refreshLobby(); showScreen('scrLobby');
+    }
+}
+
+function showScreen(id) {
+    document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+    document.getElementById('gameUI').style.display = 'none';
+    if(id === 'gameUI') document.getElementById('gameUI').style.display = 'flex';
+    else document.getElementById(id).classList.add('active');
+}
+
+function refreshLobby() {
+    document.getElementById('lobbyCoin').innerText = Math.floor(userData.coins);
+    const totalLv = Object.values(userData.progress).reduce((a,b)=>a+b, 0) - 6;
+    document.getElementById('userTotalLv').innerText = "TOTAL LV." + totalLv;
+    const rank = [...RANKS].reverse().find(r => totalLv >= r.lv);
+    document.getElementById('rankTitle').innerText = "RANK: " + rank.t;
+    document.getElementById('welcomeId').innerText = "AGENT " + user;
+    renderStages('normalStages', 'NORMAL');
+}
+
+function renderStages(targetId, mode) {
+    const container = document.getElementById(targetId); container.innerHTML = "";
+    const currentProg = userData.progress[mode] || 1;
+    const selected = mode === 'NORMAL' ? selNormalStage : selSpecStage;
+    for(let i=1; i<=10; i++) {
+        const b = document.createElement('div');
+        b.className = `stage-btn ${selected==i?'stage-active':''}`;
+        b.innerHTML = i + (i > currentProg ? '🔒' : '');
+        b.onclick = () => { if(i <= currentProg) { if(mode === 'NORMAL') selNormalStage = i; else selSpecStage = i; renderStages(targetId, mode); } };
+        container.appendChild(b);
+    }
+}
+
+function setSpecMode(m) { curSpecMode = m; document.getElementById('specTitle').innerText = m + " MODE"; renderStages('specStages', m); }
+
+function openShop() {
+    document.getElementById('shopCoin').innerText = Math.floor(userData.coins);
+    const list = document.getElementById('shopList'); list.innerHTML = "";
+    const items = [{ key: 'spd', name: 'LAMA SPEED', icon: '⚡' }, { key: 'hp', name: 'MAX HP', icon: '❤️' }, { key: 'coin', name: 'BONUS', icon: '💰' }];
+    items.forEach(item => {
+        const lv = userData.up[item.key]; const cost = (lv + 1) * 500;
+        const div = document.createElement('div'); div.className = 'shop-item';
+        div.innerHTML = `<div class="shop-info"><div class="shop-name">${item.icon} ${item.name} (LV.${lv})</div><div class="shop-cost">COST: ${cost}</div></div><button class="btn btn-main" style="width:80px;" onclick="buyUpgrade('${item.key}', ${cost})">UP</button>`;
+        list.appendChild(div);
+    });
+    showScreen('scrShop');
+}
+
+function buyUpgrade(key, cost) {
+    if(userData.coins >= cost) { userData.coins -= cost; userData.up[key]++; saveDB(); openShop(); }
+    else alert("NEED MORE COINS!");
+}
+
+function initGame(mode) {
+    game.mode = mode; game.active = true; game.isPausing = false; game.freezeTimer = 0;
+    game.energy = 100; game.isHidden = false; game.boss = null; game.beam = null;
+    document.getElementById('atkBtn').style.display = 'none';
+    
+    const stage = mode === 'NORMAL' ? selNormalStage : selSpecStage;
+    game.color = (mode === 'HORROR') ? "#ff0000" : NEON_PALETTE[(stage-1) % NEON_PALETTE.length];
+    document.documentElement.style.setProperty('--curr-neon', game.color);
+    document.getElementById('gameTag').innerText = `${mode} ${stage}`;
+    showScreen('gameUI');
+
+    let size = 11 + (stage * 2);
+    let keyReq = stage + 1;
+    let cloudCount = 12, stunCount = 3;
+
+    if(mode === 'HORROR') { 
+        size = 71; keyReq = 15; cloudCount = 70; stunCount = 10;
+    } else if(mode === 'CORRIDOR') size = 23;
+
+    const container = document.querySelector('.canvas-container');
+    const dSize = Math.min(container.clientWidth * 0.95, container.clientHeight * 0.95);
+    canvas.width = canvas.height = dSize;
+    game.ts = dSize / game.viewSize;
+    
+    game.maze = Array.from({length: size}, () => Array(size).fill(1));
+    const walk = (x, y) => {
+        game.maze[y][x] = 0;
+        [[0,2],[0,-2],[2,0],[-2,0]].sort(()=>Math.random()-0.5).forEach(([dx,dy])=>{
+            let nx=x+dx, ny=y+dy;
+            if(nx>0 && nx<size-1 && ny>0 && ny<size-1 && game.maze[ny][nx]===1) {
+                game.maze[y+dy/2][x+dx/2]=0; walk(nx,ny);
+            }
+        });
+    };
+    walk(1,1);
+    
+    game.player = { x: 1, y: 1, vx: 1, vy: 1, hp: 3 + userData.up.hp, keys: 0, exitReady: false, keyGoal: keyReq };
+    placeItem(2, keyReq); 
+    placeItem(3, 10 + (userData.up.coin * 2)); 
+    placeItem(5, stunCount); 
+    placeItem(8, cloudCount); 
+    
+    resetEnemies(); 
+    if(mode === 'HORROR') { spawnBoss(); game.boss.hp = 20; }
+    render();
+}
+
+function placeItem(v, n) {
+    let size = game.maze.length; let c=0;
+    while(c<n){ 
+        let rx=Math.floor(Math.random()*(size-2))+1, ry=Math.floor(Math.random()*(size-2))+1; 
+        if(game.maze[ry][rx]===0 && (rx>2||ry>2)){ game.maze[ry][rx]=v; c++; } 
+    }
+}
+
+function resetEnemies() {
+    let stage = game.mode === 'NORMAL' ? selNormalStage : selSpecStage;
+    let count = (game.mode === 'HORROR') ? 7 : 1 + Math.floor(stage/3);
+    game.enemies = [];
+    for(let i=0; i<count; i++) {
+        game.enemies.push({ x: game.maze.length-2, y: game.maze.length-2, vx: game.maze.length-2, vy: game.maze.length-2, last: 0 });
+    }
+}
+
+function startInput(dx, dy) { 
+    if(!game.active || game.isPausing) return;
+    stopInput(); currentDir = {dx, dy};
+    moveAction(dx, dy); 
+    inputInterval = setInterval(() => moveAction(dx, dy), 130 - (userData.up.spd * 10)); 
+}
+function stopInput() { clearInterval(inputInterval); currentDir = {dx:0, dy:0}; }
+
+function moveAction(dx, dy) {
+    if(!game.active || game.isPausing) return;
+    let nx = game.player.x + dx, ny = game.player.y + dy;
+    if(game.maze[ny] && game.maze[ny][nx] !== 1) {
+        game.player.x = nx; game.player.y = ny;
+        const t = game.maze[ny][nx];
+        if(t === 2) { 
+            game.player.keys++; game.maze[ny][nx] = 0; 
+            if(game.player.keys >= game.player.keyGoal) game.player.exitReady = true;
+        } else if(t === 3) { 
+            userData.coins += (10 + userData.up.coin*5); game.maze[ny][nx] = 0; 
+        } else if(t === 5) { game.freezeTimer = 400; game.maze[ny][nx] = 0; }
+        game.isHidden = (t === 8);
+        if(game.player.exitReady && nx === game.maze.length-2 && ny === game.maze.length-2) win();
+    }
+}
+
+function spawnBoss() {
+    game.boss = { x: game.maze.length/2, y: game.maze.length/2, hp: 8, stun: 0, targetX: 0, targetY: 0 };
+    document.getElementById('atkBtn').style.display = 'block';
+    showMsg("ALPHA RALPACA APPEARED!", 2000, "#ff0000");
+}
+
+function playerAttack() {
+    if(game.energy < 30) return;
+    game.energy -= 30;
+    game.beam = { x: game.player.vx, y: game.player.vy, timer: 15 };
+    if(game.boss) {
+        let d = Math.hypot(game.boss.x - game.player.vx, game.boss.y - game.player.vy);
+        if(d < 2.5) {
+            game.boss.hp--; game.boss.stun = 40;
+            if(game.boss.hp <= 0) { 
+                game.boss = null; showMsg("BOSS DEFEATED!", 2000, "#00ff00");
+            }
+        }
+    }
+}
+
+function handleCapture() {
+    if(game.freezeTimer > 0 || (game.isHidden && (!game.boss || Math.hypot(game.boss.x-game.player.vx, game.boss.y-game.player.vy) > 0.4))) return;
+    game.isPausing = true; game.player.hp--;
+    showMsg("TERMINATED!", 1500, "#ff0055");
+    setTimeout(() => {
+        if(game.player.hp <= 0) { alert("GAME OVER"); game.active = false; showScreen('scrLobby'); }
+        else { game.player.x = game.player.vx = 1; game.player.y = game.player.vy = 1; game.isPausing = false; }
+    }, 1500);
+}
+
+function win() {
+    if(game.mode === 'HORROR' && game.boss) return showMsg("DEFEAT THE BOSS FIRST!", 1000, "red");
+    game.active = false; stopInput();
+    const mode = game.mode, stage = mode === 'NORMAL' ? selNormalStage : selSpecStage;
+    if(stage === userData.progress[mode] && stage < 10) userData.progress[mode]++;
+    saveDB(); showMsg("MISSION CLEAR!", 2000, game.color);
+    setTimeout(() => { refreshLobby(); showScreen('scrLobby'); }, 2000);
+}
+
+function update() {
+    if(!game.active || game.isPausing) return;
+    game.player.vx += (game.player.x - game.player.vx) * 0.55;
+    game.player.vy += (game.player.y - game.player.vy) * 0.55;
+    if(game.energy < 100) game.energy += 0.2;
+    if(game.freezeTimer > 0) { game.freezeTimer--; document.getElementById('tagFreeze').style.display = 'block'; }
+    else document.getElementById('tagFreeze').style.display = 'none';
+    document.getElementById('tagHidden').style.display = game.isHidden ? 'block' : 'none';
+
+    game.enemies.forEach(en => {
+        if(game.freezeTimer <= 0) {
+            en.vx += (en.x - en.vx) * 0.15; en.vy += (en.y - en.vy) * 0.15;
+            let moveDelay = (game.mode === 'HORROR') ? 400 : 600; 
+            if(Date.now() - en.last > moveDelay) {
+                if(game.isHidden) {
+                    let dirs = [[0,1],[0,-1],[1,0],[-1,0]].sort(()=>Math.random()-0.5);
+                    for(let [dx,dy] of dirs) if(game.maze[en.y+dy] && game.maze[en.y+dy][en.x+dx] !== 1) { en.x += dx; en.y += dy; break; }
+                } else {
+                    let path = findPath(en.x, en.y, game.player.x, game.player.y);
+                    if(path) { en.x = path.x; en.y = path.y; }
+                }
+                en.last = Date.now();
+            }
+        }
+        if(Math.hypot(en.vx - game.player.vx, en.vy - game.player.vy) < 0.6 && !game.isHidden) handleCapture();
+    });
+
+    if(game.boss) {
+        if(game.boss.stun <= 0) {
+            let bossSpeed = (game.mode === 'HORROR') ? 0.035 : 0.022;
+            game.boss.x += (game.player.vx - game.boss.x) * bossSpeed;
+            game.boss.y += (game.player.vy - game.boss.y) * bossSpeed;
+        } else game.boss.stun--;
+        if(Math.hypot(game.boss.x - game.player.vx, game.boss.y - game.player.vy) < 0.7 && !game.isHidden) handleCapture();
+    }
+    document.getElementById('gameHp').innerText = game.player.hp;
+    document.getElementById('gameEnergy').innerText = Math.floor(game.energy);
+}
+
+function draw() {
+    const ts = game.ts, size = game.maze.length;
+    ctx.fillStyle = "#000"; ctx.fillRect(0,0,canvas.width,canvas.height);
+    const offsetX = game.player.vx - game.viewSize/2, offsetY = game.player.vy - game.viewSize/2;
+    ctx.save(); ctx.translate(-offsetX * ts, -offsetY * ts);
+    for(let y=Math.max(0,Math.floor(offsetY-1)); y<Math.min(size,offsetY+game.viewSize+1); y++) {
+        for(let x=Math.max(0,Math.floor(offsetX-1)); x<Math.min(size,offsetX+game.viewSize+1); x++) {
+            if(game.maze[y][x] === 1) {
+                ctx.shadowBlur = 10; ctx.shadowColor = game.color; ctx.fillStyle = game.color;
+                ctx.fillRect(x*ts+ts*0.1, y*ts+ts*0.1, ts*0.8, ts*0.8);
+            } else if(game.maze[y][x] === 8) {
+                ctx.fillStyle = "rgba(255,255,255,0.2)"; ctx.beginPath(); ctx.arc(x*ts+ts/2, y*ts+ts/2, ts/3, 0, Math.PI*2); ctx.fill();
+            } else {
+                let item = ["", "", "🔑", "💰", "", "🔫"][game.maze[y][x]];
+                if(item) drawEmoji(item, x, y);
+            }
+        }
+    }
+    if(game.beam && game.beam.timer > 0) {
+        ctx.strokeStyle = "#fff"; ctx.lineWidth = 3; ctx.beginPath();
+        ctx.arc(game.beam.x*ts+ts/2, game.beam.y*ts+ts/2, ts*2, 0, Math.PI*2); ctx.stroke();
+        game.beam.timer--;
+    }
+    if(game.player.exitReady) drawEmoji("🏁", size-2, size-2);
+    drawEmoji("🦙", game.player.vx, game.player.vy);
+    game.enemies.forEach(en => drawEmoji("🐺", en.vx, en.vy));
+    if(game.boss) { ctx.shadowBlur = 20; ctx.shadowColor = "red"; drawEmoji("👹", game.boss.x, game.boss.y, 1.3); }
+    ctx.restore();
+    if(game.boss) { ctx.fillStyle = "red"; ctx.fillRect(10, canvas.height-15, (canvas.width-20)*(game.boss.hp/20), 6); }
+}
+
+function drawEmoji(e, x, y, sc=1) { ctx.font = `${game.ts*0.8*sc}px Arial`; ctx.textAlign="center"; ctx.textBaseline="middle"; ctx.fillText(e, x*game.ts + game.ts/2, y*game.ts + game.ts/2); }
+function findPath(sx, sy, tx, ty) {
+    let q = [[{x:sx, y:sy}]], v = new Set(); v.add(`${sx},${sy}`);
+    while(q.length > 0) {
+        let p = q.shift(), c = p[p.length-1];
+        if(c.x === tx && c.y === ty) return p[1];
+        for(let [dx,dy] of [[0,1],[0,-1],[1,0],[-1,0]]) {
+            let nx=c.x+dx, ny=c.y+dy;
+            if(game.maze[ny] && game.maze[ny][nx]!==1 && !v.has(`${nx},${ny}`)) { v.add(`${nx},${ny}`); q.push([...p, {x:nx, y:ny}]); }
+        }
+    } return null;
+}
+function showMsg(t, d, c) { const l = document.getElementById('msgLayer'); l.innerHTML = t; l.style.color = c; l.style.display = 'block'; setTimeout(() => l.style.display = 'none', d); }
+function saveDB() { let db=JSON.parse(localStorage.getItem(DB_KEY)||"{}"); db[user]=userData; localStorage.setItem(DB_KEY, JSON.stringify(db)); }
+function startSelectedGame(mode) { initGame(mode); }
+function openRanking() {
+    const db = JSON.parse(localStorage.getItem(DB_KEY)||"{}");
+    const pl = Object.entries(db).map(([n, d]) => ({n, t: Object.values(d.progress).reduce((a,b)=>a+b,0)-6})).sort((a,b)=>b.t-a.t).slice(0,10);
+    document.getElementById('rankList').innerHTML = pl.map((p,i)=>`<div style="display:flex; justify-content:space-between; padding:10px;"><span>${i+1}. ${p.n}</span><span>Lv.${p.t}</span></div>`).join('');
+    showScreen('scrRank');
+}
+function render() { if(game.active) { update(); draw(); requestAnimationFrame(render); } }
+function quitGame() { if(confirm("QUIT MISSION?")) { game.active=false; showScreen('scrLobby'); } }
+</script>
+</body>
+</html>
